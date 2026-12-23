@@ -56,6 +56,15 @@ class _DataManagementPageState extends State<DataManagementPage> {
             buttonLabel: 'Ver archivados',
             onPressed: _busy ? null : _showArchivedProducts,
           ),
+          const SizedBox(height: 24),
+          const AppSectionHeader(title: 'Acerca de FlowStock'),
+          const SizedBox(height: 12),
+          AppSurface(
+              child: const ListTile(
+            leading: Icon(Icons.info_outline_rounded),
+            title: Text('FlowStock · Versión 1.1.0'),
+            subtitle: Text('SUNOLDEV · Compilación 2'),
+          )),
           if (_busy) ...[
             const SizedBox(height: 20),
             const LinearProgressIndicator(),

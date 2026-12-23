@@ -5,6 +5,7 @@ import 'package:cafeteria_flutter/models/entry.dart';
 import 'package:cafeteria_flutter/models/close.dart';
 import 'package:cafeteria_flutter/models/close_item.dart';
 import 'package:sqflite/sqflite.dart';
+import '../models/day_book.dart';
 import 'package:intl/intl.dart';
 import 'package:flutter/foundation.dart' show listEquals;
 
@@ -160,10 +161,10 @@ class InventoryRepository {
   }
 
   Future<double> getAvgDailyProfit() async {
-    final db = await _dbHelper.database;
-    final result =
-        await db.rawQuery('SELECT AVG(totalProfit) as avgProfit FROM closes');
-    return (result.first['avgProfit'] as num?)?.toDouble() ?? 0.0;
+    final closes = await getAllCloses();
+    return closes.isEmpty
+        ? 0
+        : closes.fold<double>(0, (s, c) => s + c.netProfit) / closes.length;
   }
 
   // --- Entries ---
@@ -404,8 +405,8 @@ class InventoryRepository {
   // --- Closes ---
   Future<List<Close>> getAllCloses() async {
     final db = await _dbHelper.database;
-    final List<Map<String, dynamic>> maps =
-        await db.query('closes', orderBy: 'date DESC');
+    final List<Map<String, dynamic>> maps = await db.rawQuery(
+        'SELECT c.*, b.details FROM closes c LEFT JOIN day_books b ON b.date=c.date ORDER BY c.date DESC');
     return List.generate(maps.length, (i) => Close.fromMap(maps[i]));
   }
 
@@ -432,10 +433,91 @@ class InventoryRepository {
     return maps.isNotEmpty;
   }
 
+  Future<DayBook> readBook(String date) async =>
+      _readBook(await _dbHelper.database, date);
+
+  Future<DayBook> _readBook(DatabaseExecutor db, String date) async {
+    final rows =
+        await db.query('day_books', where: 'date = ?', whereArgs: [date]);
+    return DayBook.decode(rows.firstOrNull?['details'] as String?);
+  }
+
+  Future<void> saveBook(String date, DayBook book) async {
+    book.validate();
+    final db = await _dbHelper.database;
+    await db.transaction((txn) async {
+      final closed =
+          (await txn.query('closes', where: 'date = ?', whereArgs: [date]))
+              .isNotEmpty;
+      if (closed) {
+        await _applyBook(txn, date, book);
+      } else {
+        for (final id
+            in book.lines.map((l) => l.productId).whereType<int>().toSet()) {
+          final product = await txn.query('products',
+              where: 'id = ? AND isActive = 1', whereArgs: [id]);
+          if (product.isEmpty ||
+              book.lost(id) > (product.single['quantity'] as int)) {
+            throw StateError('La merma supera el inventario disponible.');
+          }
+        }
+      }
+      await txn.insert('day_books', {'date': date, 'details': book.encode()},
+          conflictAlgorithm: ConflictAlgorithm.replace);
+    });
+  }
+
+  // Physical counts already reflect waste. Changing its classification must
+  // never subtract units from the product a second time.
+  Future<void> _applyBook(Transaction txn, String date, DayBook book) async {
+    final rows = await txn
+        .query('close_items', where: 'closeDate = ?', whereArgs: [date]);
+    final missing = book.lines.map((l) => l.productId).whereType<int>().toSet();
+    int units = 0, sales = 0, gross = 0;
+    for (final row in rows) {
+      final item = CloseItem.fromMap(row);
+      missing.remove(item.productId);
+      final loss = book.lost(item.productId);
+      final sold = item.initialQty - item.finalQty - loss;
+      if (sold < 0 && loss > 0) {
+        throw StateError('Revisa la merma y el conteo de ${item.productName}.');
+      }
+      final n = sold < 0 ? 0 : sold;
+      final revenue = (n * item.salePrice * 100).round();
+      final profit = (n * (item.salePrice - item.costPrice) * 100).round();
+      units += n;
+      sales += revenue;
+      gross += profit;
+      if (item.soldUnits != n) {
+        await txn.update('close_items',
+            {'soldUnits': n, 'revenue': revenue / 100, 'profit': profit / 100},
+            where: 'closeDate = ? AND productId = ?',
+            whereArgs: [date, item.productId]);
+      }
+    }
+    if (missing.isNotEmpty) {
+      throw StateError('Hay mermas de productos que no están en este cierre.');
+    }
+    if (book.electronic > sales) {
+      throw StateError(
+          'Los pagos sin efectivo superan las ventas. Revisa caja y conteos.');
+    }
+    await txn.update(
+        'closes',
+        {
+          'totalSoldUnits': units,
+          'totalRevenue': sales / 100,
+          'totalProfit': gross / 100
+        },
+        where: 'date = ?',
+        whereArgs: [date]);
+  }
+
   Future<void> generateClose(
       String date, Map<int, int> finalQtyByProductId) async {
     final db = await _dbHelper.database;
     await db.transaction((txn) async {
+      final book = await _readBook(txn, date);
       final existing = await txn.query('closes',
           where: 'date = ?', whereArgs: [date], limit: 1);
       if (existing.isNotEmpty) {
@@ -461,7 +543,9 @@ class InventoryRepository {
       for (var p in products) {
         final initial = p.quantity;
         final finalQty =
-            (finalQtyByProductId[p.id] ?? initial).clamp(0, 999999).toInt();
+            (finalQtyByProductId[p.id] ?? (initial - book.lost(p.id)))
+                .clamp(0, 999999)
+                .toInt();
         final sold = InventoryMath.soldUnits(
           initial: initial,
           finalQuantity: finalQty,
@@ -505,6 +589,9 @@ class InventoryRepository {
           },
           where: 'date = ?',
           whereArgs: [date]);
+      if (book.electronic > 0 || book.lines.any((l) => l.productId != null)) {
+        await _applyBook(txn, date, book);
+      }
     });
   }
 
@@ -512,6 +599,7 @@ class InventoryRepository {
       String date, Map<int, int> finalQtyByProductId) async {
     final db = await _dbHelper.database;
     await db.transaction((txn) async {
+      final book = await _readBook(txn, date);
       final previousItemsMaps = await txn
           .query('close_items', where: 'closeDate = ?', whereArgs: [date]);
       final previousItems =
@@ -576,7 +664,8 @@ class InventoryRepository {
         if (previousProductIds.contains(product.id)) continue;
 
         final initial = product.quantity;
-        final finalQty = (finalQtyByProductId[product.id] ?? initial)
+        final finalQty = (finalQtyByProductId[product.id] ??
+                (initial - book.lost(product.id)))
             .clamp(0, 999999)
             .toInt();
         final sold = InventoryMath.soldUnits(
@@ -622,6 +711,9 @@ class InventoryRepository {
           },
           where: 'date = ?',
           whereArgs: [date]);
+      if (book.electronic > 0 || book.lines.any((l) => l.productId != null)) {
+        await _applyBook(txn, date, book);
+      }
     });
   }
 

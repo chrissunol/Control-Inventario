@@ -1,4 +1,5 @@
 import 'dart:convert';
+import '../models/day_book.dart';
 import 'dart:typed_data';
 
 import 'package:cafeteria_flutter/data/database_helper.dart';
@@ -17,6 +18,7 @@ class BackupService {
       'formatVersion': formatVersion,
       'schemaVersion': DatabaseHelper.schemaVersion,
       'createdAt': DateTime.now().toUtc().toIso8601String(),
+      'dayBooks': await db.query('day_books'),
       'products': await db.query('products'),
       'entryChanges': await db.query('entry_changes'),
       'entries': await db.query('entries'),
@@ -40,6 +42,10 @@ class BackupService {
       throw const FormatException('El formato del respaldo no es compatible.');
     }
 
+    final books = _rows(decoded, 'dayBooks', optional: true);
+    for (final b in books) {
+      DayBook.decode(b['details'] as String);
+    }
     final products = _rows(decoded, 'products');
     final entries = _rows(decoded, 'entries');
     final closes = _rows(decoded, 'closes');
@@ -49,6 +55,10 @@ class BackupService {
 
     final db = await _databaseHelper.database;
     await db.transaction((txn) async {
+      await txn.delete('day_books');
+      for (final row in books) {
+        await txn.insert('day_books', row);
+      }
       await txn.delete('entry_changes');
       await txn.delete('inventory_movements');
       await txn.delete('close_items');

@@ -2,7 +2,7 @@ import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
 
 class DatabaseHelper {
-  static const int schemaVersion = 3;
+  static const int schemaVersion = 4;
   static final DatabaseHelper _instance = DatabaseHelper._internal();
   factory DatabaseHelper() => _instance;
   DatabaseHelper._internal()
@@ -102,9 +102,11 @@ class DatabaseHelper {
 
     await _createSupportingSchema(db);
     await _createEntryChanges(db);
+    await _createDayBooks(db);
   }
 
   Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
+    if (oldVersion < 4) await _createDayBooks(db);
     if (oldVersion < 3) await _createEntryChanges(db);
     if (oldVersion < 2) {
       await db.execute(
@@ -139,6 +141,9 @@ class DatabaseHelper {
       await _createSupportingSchema(db);
     }
   }
+
+  Future<void> _createDayBooks(DatabaseExecutor db) => db.execute(
+      'CREATE TABLE day_books (date TEXT PRIMARY KEY, details TEXT NOT NULL)');
 
   Future<void> _createEntryChanges(DatabaseExecutor db) async {
     await db.execute('''

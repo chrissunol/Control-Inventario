@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'day_book_page.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import 'package:cafeteria_flutter/models/close_item.dart';
@@ -14,6 +15,7 @@ class CloseDetailPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final money = NumberFormat.currency(symbol: r'$', decimalDigits: 2);
+    final book = context.watch<InventoryProvider>().bookFor(date);
     final dateObject = DateTime.parse(date);
     final rawDate = DateFormat('EEEE, d MMMM yyyy', 'es').format(dateObject);
     final fullDate = rawDate.isEmpty
@@ -70,9 +72,29 @@ class CloseDetailPage extends StatelessWidget {
               const SizedBox(height: 18),
               _CloseSummary(
                 revenue: money.format(revenue),
-                profit: money.format(profit),
+                profit: money.format(book.net(profit)),
                 soldUnits: soldUnits,
               ),
+              const SizedBox(height: 14),
+              DaySummary(
+                  book: book,
+                  sales: (revenue * 100).round(),
+                  gross: (profit * 100).round()),
+              for (final line in book.lines)
+                ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(line.label),
+                    subtitle: Text(line.productId == null
+                        ? (line.cash ? 'Gasto de caja' : 'Gasto fuera de caja')
+                        : '${line.reason} · ${line.units} uds.'),
+                    trailing: Text(money.format(line.cents / 100))),
+              OutlinedButton.icon(
+                  icon: const Icon(Icons.point_of_sale_rounded),
+                  label: const Text('Gastos, mermas y caja'),
+                  onPressed: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                          builder: (_) => DayBookPage(date: date)))),
               const SizedBox(height: 28),
               AppSectionHeader(
                 title: 'Productos vendidos',
@@ -169,7 +191,7 @@ class _CloseSummary extends StatelessWidget {
             children: [
               Expanded(
                 child: _SummaryMetric(
-                  label: 'Ganancia',
+                  label: 'Neta',
                   value: profit,
                   valueColor: AppColors.amber,
                 ),
@@ -281,7 +303,7 @@ class _SoldProductCard extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    'ganancia',
+                    'bruta',
                     style: TextStyle(
                       color: context.palette.textSecondary,
                       fontSize: 10,

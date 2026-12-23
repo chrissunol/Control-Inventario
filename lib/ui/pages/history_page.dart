@@ -79,8 +79,12 @@ class _HistoryPageState extends State<HistoryPage> {
             final filteredCloses = _filterClosesByPeriod(provider.closes);
             final profit = filteredCloses.fold<double>(
               0,
-              (sum, close) => sum + close.totalProfit,
+              (sum, close) => sum + close.netProfit,
             );
+            final expenses =
+                filteredCloses.fold<int>(0, (s, c) => s + c.book.expenses);
+            final waste =
+                filteredCloses.fold<int>(0, (s, c) => s + c.book.waste);
             final revenue = filteredCloses.fold<double>(
               0,
               (sum, close) => sum + close.totalRevenue,
@@ -114,6 +118,14 @@ class _HistoryPageState extends State<HistoryPage> {
                       },
                     ),
                   ),
+                  Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+                      child: AppSurface(
+                          padding: const EdgeInsets.all(14),
+                          child: Wrap(spacing: 18, runSpacing: 8, children: [
+                            Text('Gastos  ${money.format(expenses / 100)}'),
+                            Text('Mermas  ${money.format(waste / 100)}'),
+                          ]))),
                   const SizedBox(height: 28),
                   const Padding(
                     padding: EdgeInsets.symmetric(horizontal: 20),
@@ -138,7 +150,7 @@ class _HistoryPageState extends State<HistoryPage> {
                         padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
                         child: _CloseReportCard(
                           close: close,
-                          profit: money.format(close.totalProfit),
+                          profit: money.format(close.netProfit),
                           revenue: money.format(close.totalRevenue),
                           onTap: () => Navigator.push(
                             context,
@@ -200,7 +212,7 @@ class _ReportHero extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  'GANANCIA ACUMULADA',
+                  'GANANCIA NETA',
                   style: TextStyle(
                     color: Colors.white60,
                     fontSize: 11,
@@ -437,7 +449,7 @@ class _CloseReportCard extends StatelessWidget {
                 ),
               ),
               Text(
-                'ganancia',
+                'neta',
                 style: TextStyle(
                   color: context.palette.textSecondary,
                   fontSize: 10,

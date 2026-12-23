@@ -1,4 +1,6 @@
 import 'dart:convert';
+import 'dart:io';
+import 'package:cafeteria_flutter/models/day_book.dart';
 import 'dart:typed_data';
 
 import 'package:cafeteria_flutter/data/database_helper.dart';
@@ -98,6 +100,92 @@ void main() {
     await expectLater(repository.previewEntry(e, p.id!, 2), throwsStateError);
     expect((await repository.getProductById(p.id!))!.quantity, 11);
     expect(await repository.entryHistory(e.id!), isEmpty);
+  });
+
+  test('separates sales from waste, tracks cash and preserves a restored close',
+      () async {
+    final p = await createProduct(quantity: 20);
+    final date = repository.todayIso();
+    final book =
+        DayBook(opening: 1000, electronic: 1500, counted: 3100, lines: [
+      DayLine(p.name, 400, productId: p.id, units: 2, reason: 'Rotura'),
+      const DayLine('Taxi', 500, cash: true),
+      const DayLine('Internet', 200),
+    ]);
+    await repository.saveBook(date, book);
+    await repository.generateClose(date, {p.id!: 10});
+    final c = (await repository.getAllCloses()).single;
+    expect(c.totalSoldUnits, 8);
+    expect(c.totalRevenue, 40);
+    expect(c.totalProfit, 24);
+    expect(c.netProfit, 13);
+    expect(c.book.expected(4000), 3000);
+    expect(c.book.difference(4000), 100);
+    expect(await repository.getAvgDailyProfit(), 13);
+    await repository.updateClose(date, {});
+    final service = BackupService(databaseHelper: databaseHelper);
+    await service.restoreBackup(await service.createBackup());
+    expect((await repository.getAllCloses()).single.netProfit, 13);
+    expect((await repository.getCloseItems(date)).single.soldUnits, 8);
+    await repository.saveBook(date, const DayBook());
+    expect((await repository.getAllCloses()).single.totalSoldUnits, 10);
+    expect((await repository.getProductById(p.id!))!.quantity, 10);
+  });
+
+  test('uncounted losses are deducted once and an invalid count rolls back',
+      () async {
+    final p = await createProduct();
+    final date = repository.todayIso();
+    await repository.saveBook(
+        date,
+        DayBook(lines: [
+          DayLine(p.name, 400, productId: p.id, units: 2, reason: 'Rotura')
+        ]));
+    await expectLater(
+        repository.generateClose(date, {p.id!: 9}), throwsStateError);
+    expect(await repository.getAllCloses(), isEmpty);
+    expect((await repository.getProductById(p.id!))!.quantity, 10);
+    await repository.generateClose(date, {});
+    await repository.updateClose(date, {});
+    expect((await repository.getProductById(p.id!))!.quantity, 8);
+    expect((await repository.getAllCloses()).single.netProfit, -4);
+    expect((await repository.getAllCloses()).single.totalSoldUnits, 0);
+    await expectLater(
+        repository.saveBook(date, const DayBook(electronic: 1500)),
+        throwsStateError);
+    expect((await repository.readBook(date)).waste, 400);
+  });
+
+  test('upgrading a v3 database keeps its closed days and allows expenses',
+      () async {
+    final dir = await Directory.systemTemp.createTemp('flowstock_v3_');
+    final path = '${dir.path}/inventory.db';
+    final old = await databaseFactoryFfi.openDatabase(path,
+        options: OpenDatabaseOptions(
+            version: 3,
+            onCreate: (db, version) async {
+              await db.execute(
+                  'CREATE TABLE closes(date TEXT PRIMARY KEY,totalProfit REAL,totalSoldUnits INTEGER,totalRevenue REAL,createdAt INTEGER)');
+              await db.execute(
+                  'CREATE TABLE close_items(closeDate TEXT,productId INTEGER,productName TEXT,initialQty INTEGER,finalQty INTEGER,soldUnits INTEGER,revenue REAL,profit REAL,costPrice REAL,salePrice REAL)');
+              await db
+                  .execute("INSERT INTO closes VALUES ('2026-12-16',6,2,10,1)");
+              await db.execute(
+                  "INSERT INTO close_items VALUES ('2026-12-16',1,'Pan',5,3,2,10,6,2,5)");
+            }));
+    await old.close();
+    final upgraded = DatabaseHelper.forTesting(
+        databaseFactory: databaseFactoryFfi, databasePath: path);
+    try {
+      final r = InventoryRepository(databaseHelper: upgraded);
+      expect((await r.getAllCloses()).single.netProfit, 6);
+      await r.saveBook(
+          '2026-12-16', const DayBook(lines: [DayLine('Taxi', 125)]));
+      expect((await r.getAllCloses()).single.netProfit, 4.75);
+    } finally {
+      await upgraded.close();
+      await dir.delete(recursive: true);
+    }
   });
 
   test('updating a close preserves uncounted current inventory', () async {

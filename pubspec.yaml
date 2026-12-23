@@ -1,7 +1,7 @@
 name: cafeteria_flutter
 description: Control local de inventario, entradas, cierres y reportes para cafeterías.
 publish_to: 'none'
-version: 1.0.0+1
+version: 1.1.0+2
 
 environment:
   sdk: '>=3.4.0 <4.0.0'

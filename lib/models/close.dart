@@ -1,4 +1,8 @@
+import 'day_book.dart';
+
 class Close {
+  final DayBook book;
+  double get netProfit => book.net(totalProfit);
   final String date;
   final int totalSoldUnits;
   final double totalRevenue;
@@ -6,6 +10,7 @@ class Close {
   final int createdAt;
 
   Close({
+    this.book = const DayBook(),
     required this.date,
     required this.totalSoldUnits,
     required this.totalRevenue,
@@ -25,6 +30,7 @@ class Close {
 
   factory Close.fromMap(Map<String, dynamic> map) {
     return Close(
+      book: DayBook.decode(map['details']),
       date: map['date'],
       totalSoldUnits: (map['totalSoldUnits'] as num).toInt(),
       totalRevenue: (map['totalRevenue'] as num).toDouble(),

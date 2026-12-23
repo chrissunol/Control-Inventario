@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../models/day_book.dart';
 import 'package:cafeteria_flutter/data/inventory_repository.dart';
 import 'package:cafeteria_flutter/models/product.dart';
 import 'package:cafeteria_flutter/models/entry.dart';
@@ -44,7 +45,20 @@ class InventoryProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  DayBook _draft = const DayBook();
+  String? _draftDate;
+  DayBook bookFor(String date) =>
+      closes.where((c) => c.date == date).firstOrNull?.book ??
+      (_draftDate == date ? _draft : const DayBook());
+
+  Future<void> saveBook(String date, DayBook book) async {
+    await _repository.saveBook(date, book);
+    await Future.wait([fetchCloses(), refreshHomeStats()]);
+  }
+
   Future<void> fetchCloses() async {
+    _draftDate = _repository.todayIso();
+    _draft = await _repository.readBook(_draftDate!);
     _closes = await _repository.getAllCloses();
     notifyListeners();
   }

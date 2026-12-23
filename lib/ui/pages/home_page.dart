@@ -415,7 +415,7 @@ class _MetricsStrip extends StatelessWidget {
           Expanded(
             child: _MetricItem(
               value: averageProfit,
-              label: 'Prom. diario',
+              label: 'Neto diario',
               icon: Icons.trending_up_rounded,
               valueColor: AppColors.success,
             ),

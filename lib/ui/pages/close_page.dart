@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'day_book_page.dart';
 import 'package:cafeteria_flutter/models/close.dart';
 import 'package:cafeteria_flutter/ui/pages/close_detail_page.dart';
 import 'package:flutter/material.dart';
@@ -123,6 +124,7 @@ class _ClosePageState extends State<ClosePage> with WidgetsBindingObserver {
       (provider) =>
           provider.closes.where((item) => item.date == date).firstOrNull,
     );
+    final book = context.watch<InventoryProvider>().bookFor(date);
     final friendlyDate =
         DateFormat('d MMMM yyyy', 'es').format(DateTime.parse(date));
 
@@ -131,18 +133,32 @@ class _ClosePageState extends State<ClosePage> with WidgetsBindingObserver {
         bottom: false,
         child: Column(
           children: [
-            const AppPageHeader(
-              title: 'Cierre diario',
-              subtitle: 'Cuenta lo que quedó al finalizar el día',
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-              child: _CloseGuide(
-                date: friendlyDate,
-                close: close,
-                counted: _finals.length,
+            if (MediaQuery.viewInsetsOf(context).bottom == 0) ...[
+              const AppPageHeader(
+                title: 'Cierre diario',
+                subtitle: 'Cuenta lo que quedó al finalizar el día',
               ),
-            ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+                child: _CloseGuide(
+                  date: friendlyDate,
+                  close: close,
+                  counted: _finals.length,
+                ),
+              ),
+              TextButton.icon(
+                icon: const Icon(Icons.point_of_sale_rounded, size: 19),
+                onPressed: _saving
+                    ? null
+                    : () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                            builder: (_) => DayBookPage(
+                                date: date, counts: Map.of(_finals)))),
+                label: Text(
+                    'Gastos, mermas y caja${book.lines.isEmpty ? '' : ' · ${book.lines.length}'}'),
+              ),
+            ],
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
               child: AppSearchField(
@@ -194,7 +210,8 @@ class _ClosePageState extends State<ClosePage> with WidgetsBindingObserver {
                       return _CloseProductCard(
                         key: ValueKey('${product.id}-$_formVersion'),
                         name: product.name,
-                        expected: product.quantity,
+                        expected: product.quantity -
+                            (close == null ? book.lost(product.id) : 0),
                         selected: selected,
                         finalQuantity:
                             product.id == null ? null : _finals[product.id!],
@@ -226,7 +243,7 @@ class _ClosePageState extends State<ClosePage> with WidgetsBindingObserver {
         icon: Icons.check_circle_outline_rounded,
         onPressed: _saving ? null : _doClose,
         helperText: _finals.isEmpty
-            ? 'Los productos sin contar conservarán su cantidad actual.'
+            ? 'Sin conteo, solo se descuentan las mermas pendientes.'
             : '${_finals.length} productos contados manualmente',
       ),
     );
@@ -248,11 +265,15 @@ class _ClosePageState extends State<ClosePage> with WidgetsBindingObserver {
       final matches = provider.products.where((item) => item.id == entry.key);
       if (matches.isEmpty) continue;
       final product = matches.first;
-      if (entry.value > product.quantity) {
+      final stock = product.quantity -
+          (provider.closes.any((c) => c.date == _date)
+              ? 0
+              : provider.bookFor(_date).lost(product.id));
+      if (entry.value > stock) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              'La cantidad de “${product.name}” supera el stock esperado (${product.quantity}). Registra primero un ajuste o una entrada.',
+              'La cantidad de “${product.name}” supera el stock disponible ($stock). Revisa las mermas y entradas.',
             ),
             backgroundColor: AppColors.warning,
           ),
@@ -487,7 +508,9 @@ class _CloseProductCard extends StatelessWidget {
           const SizedBox(width: 12),
           SizedBox(
             width: 84,
-            child: TextField(
+            child: TextFormField(
+              onTapOutside: (_) => FocusScope.of(context).unfocus(),
+              initialValue: finalQuantity?.toString(),
               keyboardType: TextInputType.number,
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
               textAlign: TextAlign.center,
