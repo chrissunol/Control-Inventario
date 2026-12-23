@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'package:cafeteria_flutter/models/close.dart';
+import 'package:cafeteria_flutter/ui/pages/close_detail_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -7,16 +10,23 @@ import 'package:cafeteria_flutter/ui/theme/app_theme.dart';
 import 'package:cafeteria_flutter/ui/widgets/app_ui.dart';
 
 class ClosePage extends StatefulWidget {
-  const ClosePage({super.key});
+  const ClosePage({super.key, this.now = DateTime.now});
+
+  final DateTime Function() now;
 
   @override
   State<ClosePage> createState() => _ClosePageState();
 }
 
-class _ClosePageState extends State<ClosePage> {
+class _ClosePageState extends State<ClosePage> with WidgetsBindingObserver {
   final Map<int, int> _finals = {};
   final TextEditingController _searchCtrl = TextEditingController();
-  String get _todayStr => DateFormat('yyyy-MM-dd').format(DateTime.now());
+  String get _todayStr => DateFormat('yyyy-MM-dd', 'en').format(widget.now());
+  late String _date;
+  Timer? _midnight;
+  bool _loading = true;
+  bool _failed = false;
+  int _request = 0;
   String _searchQuery = '';
   int _formVersion = 0;
   bool _saving = false;
@@ -24,20 +34,97 @@ class _ClosePageState extends State<ClosePage> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<InventoryProvider>().fetchProducts();
-    });
+    WidgetsBinding.instance.addObserver(this);
+    _date = _todayStr;
+    _scheduleMidnight();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final request = ++_request;
+    final provider = context.read<InventoryProvider>();
+    try {
+      await Future.wait([provider.fetchProducts(), provider.fetchCloses()]);
+      if (!mounted || request != _request) return;
+      setState(() {
+        _loading = false;
+        _failed = false;
+      });
+    } catch (_) {
+      if (!mounted || request != _request) return;
+      setState(() {
+        _loading = false;
+        _failed = true;
+      });
+    }
+  }
+
+  void _scheduleMidnight() {
+    _midnight?.cancel();
+    final now = widget.now();
+    final next = DateTime(now.year, now.month, now.day + 1);
+    _midnight = Timer(next.difference(now), _refreshDay);
+  }
+
+  void _refreshDay() {
+    _scheduleMidnight();
+    final today = _todayStr;
+    if (today != _date) {
+      setState(() {
+        _date = today;
+        _loading = true;
+        _clearForm();
+      });
+    }
+    _load();
+  }
+
+  void _clearForm() {
+    _finals.clear();
+    _searchCtrl.clear();
+    _searchQuery = '';
+    _formVersion++;
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _refreshDay();
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _midnight?.cancel();
     _searchCtrl.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final friendlyDate = DateFormat('d MMMM yyyy', 'es').format(DateTime.now());
+    if (_loading) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    if (_failed) {
+      return Scaffold(
+          body: SafeArea(
+              child: AppEmptyState(
+        icon: Icons.error_outline_rounded,
+        title: 'No se pudo consultar el cierre',
+        message: 'Vuelve a intentar antes de guardar.',
+        actionLabel: 'Reintentar',
+        onAction: () {
+          setState(() => _loading = true);
+          _refreshDay();
+        },
+      )));
+    }
+    final date = _date;
+    final close = context.select<InventoryProvider, Close?>(
+      (provider) =>
+          provider.closes.where((item) => item.date == date).firstOrNull,
+    );
+    final friendlyDate =
+        DateFormat('d MMMM yyyy', 'es').format(DateTime.parse(date));
 
     return Scaffold(
       body: SafeArea(
@@ -52,6 +139,7 @@ class _ClosePageState extends State<ClosePage> {
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
               child: _CloseGuide(
                 date: friendlyDate,
+                close: close,
                 counted: _finals.length,
               ),
             ),
@@ -130,7 +218,11 @@ class _ClosePageState extends State<ClosePage> {
         ),
       ),
       bottomNavigationBar: AppBottomAction(
-        label: _saving ? 'Guardando cierre…' : 'Realizar cierre diario',
+        label: _saving
+            ? 'Guardando cierre…'
+            : close == null
+                ? 'Realizar cierre diario'
+                : 'Actualizar cierre',
         icon: Icons.check_circle_outline_rounded,
         onPressed: _saving ? null : _doClose,
         helperText: _finals.isEmpty
@@ -168,8 +260,12 @@ class _ClosePageState extends State<ClosePage> {
         return;
       }
     }
-    final exists = await provider.checkCloseExists(_todayStr);
-    if (!mounted) return;
+    final date = _date;
+    if (date != _todayStr) {
+      _refreshDay();
+      return;
+    }
+    final exists = provider.closes.any((item) => item.date == date);
 
     final confirmed = await showDialog<bool>(
       context: context,
@@ -194,22 +290,24 @@ class _ClosePageState extends State<ClosePage> {
     );
 
     if (confirmed != true || !mounted) return;
+    if (date != _todayStr || date != _date) {
+      _refreshDay();
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Cambió el día. Revisa el nuevo conteo.')),
+      );
+      return;
+    }
 
     setState(() => _saving = true);
     try {
       if (exists) {
-        await provider.updateClose(_todayStr, Map.of(_finals));
+        await provider.updateClose(date, Map.of(_finals));
       } else {
-        await provider.generateClose(_todayStr, Map.of(_finals));
+        await provider.generateClose(date, Map.of(_finals));
       }
 
       if (!mounted) return;
-      setState(() {
-        _finals.clear();
-        _searchCtrl.clear();
-        _searchQuery = '';
-        _formVersion++;
-      });
+      if (_date == date) setState(_clearForm);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -220,7 +318,6 @@ class _ClosePageState extends State<ClosePage> {
           backgroundColor: AppColors.success,
         ),
       );
-      DefaultTabController.of(context).animateTo(4);
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -239,60 +336,80 @@ class _CloseGuide extends StatelessWidget {
   final String date;
   final int counted;
 
-  const _CloseGuide({required this.date, required this.counted});
+  final Close? close;
+
+  const _CloseGuide(
+      {required this.date, required this.counted, required this.close});
 
   @override
   Widget build(BuildContext context) {
+    final saved = close;
+    final editing = counted > 0;
+    final time = saved == null
+        ? null
+        : DateFormat('HH:mm').format(
+            DateTime.fromMillisecondsSinceEpoch(saved.createdAt),
+          );
     return AppSurface(
       color: AppColors.graphite,
       border: const Border(),
-      padding: const EdgeInsets.all(17),
-      child: Row(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: Colors.white.withAlpha(18),
-              borderRadius: BorderRadius.circular(13),
+          Row(children: [
+            const Icon(Icons.calendar_today_outlined,
+                color: AppColors.amber, size: 18),
+            const SizedBox(width: 9),
+            Expanded(
+                child: Text(date,
+                    style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800))),
+            const SizedBox(width: 6),
+            AppStatusPill(
+              label: editing
+                  ? 'En progreso'
+                  : saved == null
+                      ? 'Pendiente'
+                      : 'Completado',
+              color: AppColors.graphite,
+              backgroundColor: editing
+                  ? const Color(0xFF91C9FF)
+                  : saved == null
+                      ? AppColors.amber
+                      : const Color(0xFF83E1AF),
             ),
-            child: const Icon(
-              Icons.calendar_today_outlined,
-              color: AppColors.amber,
-              size: 20,
-            ),
-          ),
-          const SizedBox(width: 13),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          ]),
+          if (editing || saved == null) ...[
+            const SizedBox(height: 8),
+            Text(
+                editing
+                    ? (counted == 1
+                        ? '1 producto contado'
+                        : '$counted productos contados')
+                    : 'Escribe únicamente las cantidades que verificaste.',
+                style: const TextStyle(color: Colors.white70, fontSize: 13)),
+          ],
+          if (saved != null)
+            Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 12,
               children: [
-                Text(
-                  date,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  counted == 0
-                      ? 'Escribe únicamente las cantidades que verificaste.'
-                      : '$counted productos contados',
-                  style: const TextStyle(
-                    color: Colors.white60,
-                    fontSize: 12,
-                  ),
+                Text('Cierre a las $time',
+                    style:
+                        const TextStyle(color: Colors.white70, fontSize: 13)),
+                TextButton(
+                  style: TextButton.styleFrom(foregroundColor: AppColors.amber),
+                  onPressed: () =>
+                      Navigator.of(context).push(MaterialPageRoute<void>(
+                    builder: (_) => CloseDetailPage(date: saved.date),
+                  )),
+                  child: const Text('Ver resumen'),
                 ),
               ],
             ),
-          ),
-          AppStatusPill(
-            label: counted == 0 ? 'Pendiente' : 'En progreso',
-            color: AppColors.graphite,
-            backgroundColor: AppColors.amber,
-          ),
         ],
       ),
     );
