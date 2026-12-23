@@ -134,7 +134,7 @@ class _SplashScreenState extends State<SplashScreen>
                       ),
                       const Spacer(),
                       const Text(
-                        'POWERED BY SUNOL LABS',
+                        'POWERED BY SUNOLDEV',
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           color: Colors.white38,

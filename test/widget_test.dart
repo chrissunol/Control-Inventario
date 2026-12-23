@@ -10,7 +10,7 @@ void main() {
     await tester.pumpWidget(const FlowStockApp());
     final title = find.text('FlowStock');
     expect(tester.getCenter(title).dx, closeTo(207, 0.5));
-    expect(tester.getCenter(find.text('POWERED BY SUNOL LABS')).dx,
+    expect(tester.getCenter(find.text('POWERED BY SUNOLDEV')).dx,
         closeTo(207, 0.5));
     final toggle = tester.element(title).read<VoidCallback>();
     expect(Theme.of(tester.element(title)).brightness, Brightness.light);
