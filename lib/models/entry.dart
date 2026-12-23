@@ -5,9 +5,11 @@ class Entry {
   final int quantity;
   final String date;
   final int timestamp;
+  final int revision;
 
   Entry({
     this.id,
+    this.revision = 0,
     required this.productId,
     required this.productName,
     required this.quantity,
@@ -28,6 +30,7 @@ class Entry {
 
   factory Entry.fromMap(Map<String, dynamic> map) {
     return Entry(
+      revision: map['revision'] as int? ?? 0,
       id: map['id'] as int?,
       productId: (map['productId'] as num).toInt(),
       productName: map['productName'] as String,

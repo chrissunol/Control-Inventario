@@ -44,6 +44,62 @@ void main() {
         .singleWhere((product) => product.name == name);
   }
 
+  test('editing adjusts both products, preserves sales and survives backup',
+      () async {
+    final a = await createProduct();
+    final b = await createProduct(name: 'Pan');
+    await repository.addEntries({a.id!: 5});
+    final entry = (await repository.getAllEntries()).single;
+    await repository.generateClose(entry.date, {a.id!: 12, b.id!: 8});
+    final preview = await repository.previewEntry(entry, b.id!, 4);
+    expect(preview.counts, hasLength(2));
+    await repository.updateEntry(entry, b.id!, 4, preview);
+    expect((await repository.getProductById(a.id!))!.quantity, 7);
+    expect((await repository.getProductById(b.id!))!.quantity, 12);
+    final close = (await repository.getAllCloses()).single;
+    expect(close.totalSoldUnits, 5);
+    expect(close.totalRevenue, 25);
+    final service = BackupService(databaseHelper: databaseHelper);
+    await service.restoreBackup(await service.createBackup());
+    final changed = (await repository.getAllEntries()).single;
+    expect(changed.revision, 1);
+    expect(changed.timestamp, entry.timestamp);
+    expect(changed.productId, b.id);
+    expect((await repository.entryHistory(entry.id!)).single['previousQty'], 5);
+    final items = await repository.getCloseItems(entry.date);
+    expect(items.singleWhere((i) => i.productId == a.id).finalQty, 7);
+    expect(items.singleWhere((i) => i.productId == b.id).initialQty, 14);
+  });
+
+  test('rejects stale previews and counts that would become negative',
+      () async {
+    final p = await createProduct();
+    await repository.addEntries({p.id!: 6});
+    final e = (await repository.getAllEntries()).single;
+    final preview = await repository.previewEntry(e, p.id!, 2);
+    await repository.generateClose(e.date, {p.id!: 1});
+    await repository.addEntries({p.id!: 5});
+    await expectLater(
+        repository.updateEntry(e, p.id!, 2, preview), throwsStateError);
+    await expectLater(repository.previewEntry(e, p.id!, 0), throwsStateError);
+    await expectLater(repository.previewEntry(e, p.id!, 6), throwsStateError);
+    expect(await repository.entryHistory(e.id!), isEmpty);
+    expect((await repository.getProductById(p.id!))!.quantity, 6);
+  });
+
+  test('a later count blocks an edit even if current stock is sufficient',
+      () async {
+    final p = await createProduct();
+    await repository.addEntries({p.id!: 6});
+    final e = (await repository.getAllEntries()).single;
+    await repository.generateClose(e.date, {p.id!: 9});
+    await repository.generateClose('2099-01-01', {p.id!: 1});
+    await repository.addEntries({p.id!: 10});
+    await expectLater(repository.previewEntry(e, p.id!, 2), throwsStateError);
+    expect((await repository.getProductById(p.id!))!.quantity, 11);
+    expect(await repository.entryHistory(e.id!), isEmpty);
+  });
+
   test('updating a close preserves uncounted current inventory', () async {
     final product = await createProduct();
     final today = repository.todayIso();

@@ -6,6 +6,17 @@ import 'package:cafeteria_flutter/models/close.dart';
 import 'package:cafeteria_flutter/models/close_item.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:intl/intl.dart';
+import 'package:flutter/foundation.dart' show listEquals;
+
+typedef CountChange = ({
+  String date,
+  String name,
+  int initial,
+  int finalQty,
+  int delta
+});
+typedef StockChange = ({int id, String name, int stock, int delta});
+typedef EntryPreview = ({List<CountChange> counts, List<StockChange> stocks});
 
 class InventoryRepository {
   InventoryRepository({DatabaseHelper? databaseHelper})
@@ -158,8 +169,10 @@ class InventoryRepository {
   // --- Entries ---
   Future<List<Entry>> getAllEntries() async {
     final db = await _dbHelper.database;
-    final List<Map<String, dynamic>> maps =
-        await db.query('entries', orderBy: 'timestamp DESC');
+    final List<Map<String, dynamic>> maps = await db.rawQuery('''
+          SELECT e.*, (SELECT COUNT(*) FROM entry_changes c WHERE c.entryId=e.id) AS revision
+          FROM entries e ORDER BY e.timestamp DESC, e.id DESC
+        ''');
     return List.generate(maps.length, (i) => Entry.fromMap(maps[i]));
   }
 
@@ -204,6 +217,112 @@ class InventoryRepository {
           await _updateClosureForEntryChange(txn, dateStr, id, delta);
         }
       }
+    });
+  }
+
+  Future<List<Map<String, Object?>>> entryHistory(int id) async =>
+      (await _dbHelper.database).query('entry_changes',
+          where: 'entryId = ?', whereArgs: [id], orderBy: 'id DESC');
+
+  Future<EntryPreview> previewEntry(
+          Entry entry, int productId, int quantity) async =>
+      _preview(await _dbHelper.database, entry, productId, quantity);
+
+  Future<EntryPreview> _preview(
+      DatabaseExecutor db, Entry entry, int productId, int quantity) async {
+    if (quantity <= 0 || quantity > 999999) {
+      throw StateError('Escribe una cantidad entre 1 y 999999.');
+    }
+    final deltas = {entry.productId: -entry.quantity};
+    deltas[productId] = (deltas[productId] ?? 0) + quantity;
+    final stocks = <StockChange>[];
+    final counts = <CountChange>[];
+    for (final MapEntry(key: id, value: delta) in deltas.entries) {
+      if (delta == 0) continue;
+      final products = await db
+          .query('products', where: 'id = ? AND isActive = 1', whereArgs: [id]);
+      if (products.isEmpty) {
+        throw StateError('Restaura el producto archivado antes de editar.');
+      }
+      final p = Product.fromMap(products.single);
+      if (p.quantity + delta < 0) {
+        throw StateError('La corrección dejaría stock negativo en ${p.name}.');
+      }
+      stocks.add((id: id, name: p.name, stock: p.quantity, delta: delta));
+      final rows = await db.query('close_items',
+          where: 'productId = ? AND closeDate >= ?',
+          whereArgs: [id, entry.date],
+          orderBy: 'closeDate');
+      for (final row in rows) {
+        final item = CloseItem.fromMap(row);
+        final date = row['closeDate'] as String;
+        if (item.initialQty + delta < 0 || item.finalQty + delta < 0) {
+          throw StateError(
+              'El cierre del $date quedaría negativo para ${p.name}. Revisa ese conteo.');
+        }
+        counts.add((
+          date: date,
+          name: p.name,
+          initial: item.initialQty,
+          finalQty: item.finalQty,
+          delta: delta
+        ));
+      }
+    }
+    if (stocks.isEmpty) throw StateError('La entrada no tiene cambios.');
+    return (counts: counts, stocks: stocks);
+  }
+
+  Future<void> updateEntry(
+      Entry entry, int productId, int quantity, EntryPreview preview) async {
+    final db = await _dbHelper.database;
+    await db.transaction((txn) async {
+      final current = await _preview(txn, entry, productId, quantity);
+      if (!listEquals(current.counts, preview.counts) ||
+          !listEquals(current.stocks, preview.stocks)) {
+        throw StateError('El inventario cambió. Vuelve a revisar la entrada.');
+      }
+      final name = current.stocks.last.name;
+      final changed = await txn.update('entries',
+          {'productId': productId, 'quantity': quantity, 'productName': name},
+          where:
+              'id = ? AND productId = ? AND quantity = ? AND timestamp = ? AND (SELECT COUNT(*) FROM entry_changes WHERE entryId = ?) = ?',
+          whereArgs: [
+            entry.id,
+            entry.productId,
+            entry.quantity,
+            entry.timestamp,
+            entry.id,
+            entry.revision
+          ]);
+      if (changed != 1) {
+        throw StateError('La entrada cambió. Actualiza el historial.');
+      }
+      final now = DateTime.now().millisecondsSinceEpoch;
+      for (final change in current.stocks) {
+        await txn.update('products',
+            {'quantity': change.stock + change.delta, 'updatedAt': now},
+            where: 'id = ?', whereArgs: [change.id]);
+        // Shift both counts equally to preserve recorded sales and profit.
+        await txn.rawUpdate(
+            'UPDATE close_items SET initialQty = initialQty + ?, finalQty = finalQty + ? WHERE productId = ? AND closeDate >= ?',
+            [change.delta, change.delta, change.id, entry.date]);
+        await _recordMovement(txn,
+            productId: change.id,
+            productName: change.name,
+            delta: change.delta,
+            type: 'entry_edit',
+            timestamp: now,
+            note: 'Corrección de entrada #${entry.id}');
+      }
+      await txn.insert('entry_changes', {
+        'entryId': entry.id,
+        'previousName': entry.productName,
+        'previousQty': entry.quantity,
+        'newName': name,
+        'newQty': quantity,
+        'changedAt': now
+      });
     });
   }
 

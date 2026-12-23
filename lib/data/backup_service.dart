@@ -18,6 +18,7 @@ class BackupService {
       'schemaVersion': DatabaseHelper.schemaVersion,
       'createdAt': DateTime.now().toUtc().toIso8601String(),
       'products': await db.query('products'),
+      'entryChanges': await db.query('entry_changes'),
       'entries': await db.query('entries'),
       'closes': await db.query('closes'),
       'closeItems': await db.query('close_items'),
@@ -43,10 +44,12 @@ class BackupService {
     final entries = _rows(decoded, 'entries');
     final closes = _rows(decoded, 'closes');
     final closeItems = _rows(decoded, 'closeItems');
+    final changes = _rows(decoded, 'entryChanges', optional: true);
     final movements = _rows(decoded, 'movements', optional: true);
 
     final db = await _databaseHelper.database;
     await db.transaction((txn) async {
+      await txn.delete('entry_changes');
       await txn.delete('inventory_movements');
       await txn.delete('close_items');
       await txn.delete('closes');
@@ -64,6 +67,9 @@ class BackupService {
       }
       for (final row in closeItems) {
         await txn.insert('close_items', row);
+      }
+      for (final row in changes) {
+        await txn.insert('entry_changes', row);
       }
       for (final row in movements) {
         await txn.insert('inventory_movements', row);

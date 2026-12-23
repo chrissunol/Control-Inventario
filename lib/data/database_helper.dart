@@ -2,7 +2,7 @@ import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
 
 class DatabaseHelper {
-  static const int schemaVersion = 2;
+  static const int schemaVersion = 3;
   static final DatabaseHelper _instance = DatabaseHelper._internal();
   factory DatabaseHelper() => _instance;
   DatabaseHelper._internal()
@@ -101,9 +101,11 @@ class DatabaseHelper {
     ''');
 
     await _createSupportingSchema(db);
+    await _createEntryChanges(db);
   }
 
   Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
+    if (oldVersion < 3) await _createEntryChanges(db);
     if (oldVersion < 2) {
       await db.execute(
         'ALTER TABLE products ADD COLUMN isActive INTEGER NOT NULL DEFAULT 1',
@@ -136,6 +138,20 @@ class DatabaseHelper {
       ''');
       await _createSupportingSchema(db);
     }
+  }
+
+  Future<void> _createEntryChanges(DatabaseExecutor db) async {
+    await db.execute('''
+      CREATE TABLE entry_changes (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        entryId INTEGER NOT NULL,
+        previousName TEXT NOT NULL, previousQty INTEGER NOT NULL,
+        newName TEXT NOT NULL, newQty INTEGER NOT NULL,
+        changedAt INTEGER NOT NULL
+      )
+    ''');
+    await db.execute(
+        'CREATE INDEX idx_entry_changes ON entry_changes(entryId, id)');
   }
 
   Future<void> _createSupportingSchema(DatabaseExecutor db) async {

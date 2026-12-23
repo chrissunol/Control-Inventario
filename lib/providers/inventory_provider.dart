@@ -6,7 +6,9 @@ import 'package:cafeteria_flutter/models/close.dart';
 import 'package:cafeteria_flutter/models/close_item.dart';
 
 class InventoryProvider extends ChangeNotifier {
-  final InventoryRepository _repository = InventoryRepository();
+  InventoryProvider({InventoryRepository? repository})
+      : _repository = repository ?? InventoryRepository();
+  final InventoryRepository _repository;
 
   double _totalInvestment = 0.0;
   int _productCount = 0;
@@ -79,6 +81,17 @@ class InventoryProvider extends ChangeNotifier {
     await fetchProducts();
     await fetchEntries();
     await refreshHomeStats();
+  }
+
+  Future<EntryPreview> previewEntry(Entry entry, int id, int qty) =>
+      _repository.previewEntry(entry, id, qty);
+  Future<List<Map<String, Object?>>> entryHistory(int id) =>
+      _repository.entryHistory(id);
+  Future<void> updateEntry(
+      Entry entry, int id, int qty, EntryPreview preview) async {
+    await _repository.updateEntry(entry, id, qty, preview);
+    await Future.wait(
+        [fetchEntries(), fetchProducts(), fetchCloses(), refreshHomeStats()]);
   }
 
   Future<void> deleteEntry(Entry entry) async {
