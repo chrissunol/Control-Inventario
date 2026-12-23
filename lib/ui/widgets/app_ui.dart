@@ -55,30 +55,31 @@ class AppIconButton extends StatelessWidget {
   final IconData icon;
   final VoidCallback onPressed;
   final String? tooltip;
-  final Color backgroundColor;
-  final Color foregroundColor;
+  final Color? backgroundColor;
+  final Color? foregroundColor;
 
   const AppIconButton({
     super.key,
     required this.icon,
     required this.onPressed,
     this.tooltip,
-    this.backgroundColor = AppColors.surface,
-    this.foregroundColor = AppColors.textPrimary,
+    this.backgroundColor,
+    this.foregroundColor,
   });
 
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: backgroundColor,
+      color: backgroundColor ?? context.palette.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
-        side: const BorderSide(color: AppColors.border),
+        side: BorderSide(color: context.palette.border),
       ),
       child: IconButton(
         onPressed: onPressed,
         tooltip: tooltip,
-        icon: Icon(icon, color: foregroundColor, size: 21),
+        icon: Icon(icon,
+            color: foregroundColor ?? context.palette.textPrimary, size: 21),
       ),
     );
   }
@@ -88,7 +89,7 @@ class AppSurface extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry padding;
   final VoidCallback? onTap;
-  final Color color;
+  final Color? color;
   final Border? border;
   final double radius;
 
@@ -97,7 +98,7 @@ class AppSurface extends StatelessWidget {
     required this.child,
     this.padding = const EdgeInsets.all(18),
     this.onTap,
-    this.color = AppColors.surface,
+    this.color,
     this.border,
     this.radius = 18,
   });
@@ -105,9 +106,9 @@ class AppSurface extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final decoration = BoxDecoration(
-      color: color,
+      color: color ?? context.palette.surface,
       borderRadius: BorderRadius.circular(radius),
-      border: border ?? Border.all(color: AppColors.border),
+      border: border ?? Border.all(color: context.palette.border),
     );
 
     if (onTap == null) {
@@ -151,7 +152,7 @@ class AppSearchField extends StatelessWidget {
       decoration: InputDecoration(
         hintText: hintText,
         prefixIcon:
-            const Icon(Icons.search_rounded, color: AppColors.textSecondary),
+            Icon(Icons.search_rounded, color: context.palette.textSecondary),
         suffixIcon: controller.text.isNotEmpty
             ? IconButton(
                 onPressed: onClear,
@@ -215,13 +216,13 @@ class AppEmptyState extends StatelessWidget {
             Container(
               width: 76,
               height: 76,
-              decoration: const BoxDecoration(
-                color: AppColors.surface,
+              decoration: BoxDecoration(
+                color: context.palette.surface,
                 shape: BoxShape.circle,
-                border:
-                    Border.fromBorderSide(BorderSide(color: AppColors.border)),
+                border: Border.fromBorderSide(
+                    BorderSide(color: context.palette.border)),
               ),
-              child: Icon(icon, color: AppColors.textSecondary, size: 34),
+              child: Icon(icon, color: context.palette.textSecondary, size: 34),
             ),
             const SizedBox(height: 20),
             Text(
@@ -313,7 +314,7 @@ class StockProgress extends StatelessWidget {
       child: LinearProgressIndicator(
         minHeight: 5,
         value: ratio,
-        backgroundColor: AppColors.border,
+        backgroundColor: context.palette.border,
         valueColor: AlwaysStoppedAnimation<Color>(color),
       ),
     );
@@ -340,9 +341,9 @@ class AppBottomAction extends StatelessWidget {
       top: false,
       child: Container(
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 14),
-        decoration: const BoxDecoration(
-          color: AppColors.surface,
-          border: Border(top: BorderSide(color: AppColors.border)),
+        decoration: BoxDecoration(
+          color: context.palette.surface,
+          border: Border(top: BorderSide(color: context.palette.border)),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,

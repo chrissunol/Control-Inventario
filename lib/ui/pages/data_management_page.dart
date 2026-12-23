@@ -176,8 +176,8 @@ class _DataManagementPageState extends State<DataManagementPage> {
                       ),
                       AppStatusPill(
                         label: '${products.length}',
-                        color: AppColors.textPrimary,
-                        backgroundColor: AppColors.amberSoft,
+                        color: context.palette.textPrimary,
+                        backgroundColor: context.palette.amberSoft,
                       ),
                     ],
                   ),
@@ -328,11 +328,15 @@ class _DataAction extends StatelessWidget {
                 width: 44,
                 height: 44,
                 decoration: BoxDecoration(
-                  color: warning ? AppColors.warningSoft : AppColors.amberSoft,
+                  color: warning
+                      ? context.palette.warningSoft
+                      : context.palette.amberSoft,
                   borderRadius: BorderRadius.circular(13),
                 ),
                 child: Icon(icon,
-                    color: warning ? AppColors.warning : AppColors.graphite),
+                    color: warning
+                        ? AppColors.warning
+                        : context.palette.accentInk),
               ),
               const SizedBox(width: 13),
               Expanded(

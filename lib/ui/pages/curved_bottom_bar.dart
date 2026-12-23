@@ -31,9 +31,9 @@ class CurvedBottomBar extends StatelessWidget {
       top: false,
       child: Container(
         height: 76,
-        decoration: const BoxDecoration(
-          color: AppColors.surface,
-          border: Border(top: BorderSide(color: AppColors.border)),
+        decoration: BoxDecoration(
+          color: context.palette.surface,
+          border: Border(top: BorderSide(color: context.palette.border)),
         ),
         child: Row(
           children: List.generate(items.length, (index) {
@@ -80,7 +80,7 @@ class CurvedBottomBar extends StatelessWidget {
                           ),
                           decoration: BoxDecoration(
                             color: selected
-                                ? AppColors.amberSoft
+                                ? context.palette.amberSoft
                                 : Colors.transparent,
                             borderRadius: BorderRadius.circular(12),
                           ),
@@ -88,8 +88,8 @@ class CurvedBottomBar extends StatelessWidget {
                             item.icon,
                             size: 22,
                             color: selected
-                                ? AppColors.graphite
-                                : AppColors.textSecondary,
+                                ? context.palette.accentInk
+                                : context.palette.textSecondary,
                           ),
                         ),
                       const SizedBox(height: 4),
@@ -99,8 +99,8 @@ class CurvedBottomBar extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           color: selected
-                              ? AppColors.textPrimary
-                              : AppColors.textSecondary,
+                              ? context.palette.textPrimary
+                              : context.palette.textSecondary,
                           fontSize: 11,
                           height: 1,
                           fontWeight:

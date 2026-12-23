@@ -205,7 +205,7 @@ class _EntryCard extends StatelessWidget {
             width: 46,
             height: 46,
             decoration: BoxDecoration(
-              color: AppColors.successSoft,
+              color: context.palette.successSoft,
               borderRadius: BorderRadius.circular(14),
             ),
             child: const Icon(
@@ -240,10 +240,10 @@ class _EntryCard extends StatelessWidget {
                   fontWeight: FontWeight.w800,
                 ),
               ),
-              const Text(
+              Text(
                 'unidades',
                 style: TextStyle(
-                  color: AppColors.textSecondary,
+                  color: context.palette.textSecondary,
                   fontSize: 10,
                 ),
               ),
@@ -252,9 +252,9 @@ class _EntryCard extends StatelessWidget {
           IconButton(
             onPressed: onDelete,
             tooltip: 'Eliminar entrada',
-            icon: const Icon(
+            icon: Icon(
               Icons.delete_outline_rounded,
-              color: AppColors.textSecondary,
+              color: context.palette.textSecondary,
               size: 20,
             ),
           ),

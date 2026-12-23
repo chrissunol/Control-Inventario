@@ -323,7 +323,7 @@ class _CloseProductCard extends StatelessWidget {
 
     return AppSurface(
       border: Border.all(
-        color: selected ? AppColors.amber : AppColors.border,
+        color: selected ? AppColors.amber : context.palette.border,
         width: selected ? 1.4 : 1,
       ),
       padding: const EdgeInsets.all(15),
@@ -333,12 +333,16 @@ class _CloseProductCard extends StatelessWidget {
             width: 44,
             height: 44,
             decoration: BoxDecoration(
-              color: selected ? AppColors.amberSoft : AppColors.background,
+              color: selected
+                  ? context.palette.amberSoft
+                  : context.palette.background,
               borderRadius: BorderRadius.circular(13),
             ),
             child: Icon(
               selected ? Icons.fact_check_rounded : Icons.inventory_2_outlined,
-              color: selected ? AppColors.graphite : AppColors.textSecondary,
+              color: selected
+                  ? context.palette.accentInk
+                  : context.palette.textSecondary,
               size: 21,
             ),
           ),

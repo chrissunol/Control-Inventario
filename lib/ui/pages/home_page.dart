@@ -221,6 +221,16 @@ class _HomeHeader extends StatelessWidget {
           ),
         ),
         AppIconButton(
+          icon: context.palette.dark
+              ? Icons.light_mode_outlined
+              : Icons.dark_mode_outlined,
+          tooltip: context.palette.dark
+              ? 'Activar modo claro'
+              : 'Activar modo oscuro',
+          onPressed: context.read<VoidCallback>(),
+        ),
+        const SizedBox(width: 8),
+        AppIconButton(
           icon: Icons.shield_outlined,
           tooltip: 'Datos y respaldo',
           onPressed: onDataTap,
@@ -433,7 +443,7 @@ class _MetricItem extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        Icon(icon, color: AppColors.textSecondary, size: 18),
+        Icon(icon, color: context.palette.textSecondary, size: 18),
         const SizedBox(height: 7),
         FittedBox(
           fit: BoxFit.scaleDown,
@@ -441,7 +451,7 @@ class _MetricItem extends StatelessWidget {
             value,
             maxLines: 1,
             style: TextStyle(
-              color: valueColor ?? AppColors.textPrimary,
+              color: valueColor ?? context.palette.textPrimary,
               fontSize: 16,
               fontWeight: FontWeight.w800,
               letterSpacing: -0.2,
@@ -472,7 +482,7 @@ class _LowStockTile extends StatelessWidget {
             width: 46,
             height: 46,
             decoration: BoxDecoration(
-              color: AppColors.dangerSoft,
+              color: context.palette.dangerSoft,
               borderRadius: BorderRadius.circular(14),
             ),
             child: const Icon(
@@ -520,9 +530,9 @@ class _LowStockTile extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 8),
-          const Icon(
+          Icon(
             Icons.chevron_right_rounded,
-            color: AppColors.textSecondary,
+            color: context.palette.textSecondary,
           ),
         ],
       ),
@@ -536,15 +546,15 @@ class _HealthyInventoryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AppSurface(
-      color: AppColors.successSoft,
+      color: context.palette.successSoft,
       border: Border.all(color: AppColors.success.withAlpha(35)),
       child: Row(
         children: [
           Container(
             width: 46,
             height: 46,
-            decoration: const BoxDecoration(
-              color: AppColors.surface,
+            decoration: BoxDecoration(
+              color: context.palette.surface,
               shape: BoxShape.circle,
             ),
             child: const Icon(
@@ -598,10 +608,10 @@ class _ShortcutCard extends StatelessWidget {
             width: 38,
             height: 38,
             decoration: BoxDecoration(
-              color: AppColors.amberSoft,
+              color: context.palette.amberSoft,
               borderRadius: BorderRadius.circular(12),
             ),
-            child: Icon(icon, color: AppColors.graphite, size: 20),
+            child: Icon(icon, color: context.palette.accentInk, size: 20),
           ),
           const SizedBox(height: 16),
           Text(label, style: Theme.of(context).textTheme.titleMedium),
@@ -637,10 +647,10 @@ class _ActionRow extends StatelessWidget {
             width: 44,
             height: 44,
             decoration: BoxDecoration(
-              color: AppColors.amberSoft,
+              color: context.palette.amberSoft,
               borderRadius: BorderRadius.circular(13),
             ),
-            child: Icon(icon, color: AppColors.graphite, size: 21),
+            child: Icon(icon, color: context.palette.accentInk, size: 21),
           ),
           const SizedBox(width: 13),
           Expanded(
@@ -652,8 +662,8 @@ class _ActionRow extends StatelessWidget {
               ],
             ),
           ),
-          const Icon(Icons.chevron_right_rounded,
-              color: AppColors.textSecondary),
+          Icon(Icons.chevron_right_rounded,
+              color: context.palette.textSecondary),
         ],
       ),
     );

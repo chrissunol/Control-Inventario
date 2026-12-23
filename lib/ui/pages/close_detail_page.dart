@@ -81,19 +81,20 @@ class CloseDetailPage extends StatelessWidget {
               ),
               const SizedBox(height: 12),
               if (soldItems.isEmpty)
-                const AppSurface(
+                AppSurface(
                   padding: EdgeInsets.all(22),
                   child: Row(
                     children: [
                       Icon(
                         Icons.info_outline_rounded,
-                        color: AppColors.textSecondary,
+                        color: context.palette.textSecondary,
                       ),
                       SizedBox(width: 12),
                       Expanded(
                         child: Text(
                           'Este cierre no registró unidades vendidas.',
-                          style: TextStyle(color: AppColors.textSecondary),
+                          style:
+                              TextStyle(color: context.palette.textSecondary),
                         ),
                       ),
                     ],
@@ -243,12 +244,12 @@ class _SoldProductCard extends StatelessWidget {
                 width: 44,
                 height: 44,
                 decoration: BoxDecoration(
-                  color: AppColors.amberSoft,
+                  color: context.palette.amberSoft,
                   borderRadius: BorderRadius.circular(13),
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.shopping_bag_outlined,
-                  color: AppColors.graphite,
+                  color: context.palette.accentInk,
                   size: 20,
                 ),
               ),
@@ -279,10 +280,10 @@ class _SoldProductCard extends StatelessWidget {
                       fontWeight: FontWeight.w800,
                     ),
                   ),
-                  const Text(
+                  Text(
                     'ganancia',
                     style: TextStyle(
-                      color: AppColors.textSecondary,
+                      color: context.palette.textSecondary,
                       fontSize: 10,
                     ),
                   ),
@@ -311,7 +312,7 @@ class _SoldProductCard extends StatelessWidget {
                 child: _ProductMetric(
                   label: 'Vendido',
                   value: '${item.soldUnits}',
-                  color: AppColors.textPrimary,
+                  color: context.palette.textPrimary,
                 ),
               ),
               Expanded(
@@ -331,12 +332,12 @@ class _SoldProductCard extends StatelessWidget {
 class _ProductMetric extends StatelessWidget {
   final String label;
   final String value;
-  final Color color;
+  final Color? color;
 
   const _ProductMetric({
     required this.label,
     required this.value,
-    this.color = AppColors.textPrimary,
+    this.color,
   });
 
   @override
@@ -349,7 +350,7 @@ class _ProductMetric extends StatelessWidget {
             value,
             maxLines: 1,
             style: TextStyle(
-              color: color,
+              color: color ?? context.palette.textPrimary,
               fontSize: 13,
               fontWeight: FontWeight.w800,
             ),
@@ -358,8 +359,8 @@ class _ProductMetric extends StatelessWidget {
         const SizedBox(height: 3),
         Text(
           label,
-          style: const TextStyle(
-            color: AppColors.textSecondary,
+          style: TextStyle(
+            color: context.palette.textSecondary,
             fontSize: 10,
           ),
         ),

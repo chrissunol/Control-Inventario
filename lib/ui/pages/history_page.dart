@@ -121,13 +121,14 @@ class _HistoryPageState extends State<HistoryPage> {
                   ),
                   const SizedBox(height: 12),
                   if (filteredCloses.isEmpty)
-                    const Padding(
+                    Padding(
                       padding: EdgeInsets.symmetric(horizontal: 20),
                       child: AppSurface(
                         padding: EdgeInsets.all(18),
                         child: Text(
                           'No hay cierres dentro del período seleccionado.',
-                          style: TextStyle(color: AppColors.textSecondary),
+                          style:
+                              TextStyle(color: context.palette.textSecondary),
                         ),
                       ),
                     )
@@ -379,7 +380,7 @@ class _CloseReportCard extends StatelessWidget {
             width: 54,
             height: 58,
             decoration: BoxDecoration(
-              color: AppColors.amberSoft,
+              color: context.palette.amberSoft,
               borderRadius: BorderRadius.circular(14),
             ),
             child: Column(
@@ -387,8 +388,8 @@ class _CloseReportCard extends StatelessWidget {
               children: [
                 Text(
                   day,
-                  style: const TextStyle(
-                    color: AppColors.textPrimary,
+                  style: TextStyle(
+                    color: context.palette.textPrimary,
                     fontSize: 20,
                     height: 1,
                     fontWeight: FontWeight.w800,
@@ -397,8 +398,8 @@ class _CloseReportCard extends StatelessWidget {
                 const SizedBox(height: 4),
                 Text(
                   month,
-                  style: const TextStyle(
-                    color: AppColors.textSecondary,
+                  style: TextStyle(
+                    color: context.palette.textSecondary,
                     fontSize: 10,
                     fontWeight: FontWeight.w800,
                   ),
@@ -435,19 +436,19 @@ class _CloseReportCard extends StatelessWidget {
                   fontWeight: FontWeight.w800,
                 ),
               ),
-              const Text(
+              Text(
                 'ganancia',
                 style: TextStyle(
-                  color: AppColors.textSecondary,
+                  color: context.palette.textSecondary,
                   fontSize: 10,
                 ),
               ),
             ],
           ),
           const SizedBox(width: 4),
-          const Icon(
+          Icon(
             Icons.chevron_right_rounded,
-            color: AppColors.textSecondary,
+            color: context.palette.textSecondary,
           ),
         ],
       ),

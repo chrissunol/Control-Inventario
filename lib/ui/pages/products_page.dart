@@ -354,7 +354,7 @@ class _ProductsPageState extends State<ProductsPage> {
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: AppColors.dangerSoft,
+                    color: context.palette.dangerSoft,
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: const Row(
@@ -468,7 +468,7 @@ class _SummaryValue extends StatelessWidget {
             value,
             maxLines: 1,
             style: TextStyle(
-              color: color ?? AppColors.textPrimary,
+              color: color ?? context.palette.textPrimary,
               fontSize: 15,
               fontWeight: FontWeight.w800,
             ),
@@ -507,12 +507,14 @@ class _ProductCard extends StatelessWidget {
             width: 48,
             height: 48,
             decoration: BoxDecoration(
-              color: lowStock ? AppColors.dangerSoft : AppColors.amberSoft,
+              color: lowStock
+                  ? context.palette.dangerSoft
+                  : context.palette.amberSoft,
               borderRadius: BorderRadius.circular(14),
             ),
             child: Icon(
               Icons.inventory_2_outlined,
-              color: lowStock ? AppColors.danger : AppColors.graphite,
+              color: lowStock ? AppColors.danger : context.palette.accentInk,
               size: 22,
             ),
           ),
@@ -535,9 +537,9 @@ class _ProductCard extends StatelessWidget {
                     const SizedBox(width: 8),
                     PopupMenuButton<String>(
                       padding: EdgeInsets.zero,
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.more_horiz_rounded,
-                        color: AppColors.textSecondary,
+                        color: context.palette.textSecondary,
                       ),
                       onSelected: (value) {
                         if (value == 'edit') onEdit();
@@ -583,8 +585,8 @@ class _ProductCard extends StatelessWidget {
                           : '${product.quantity} unidades',
                       color: lowStock ? AppColors.danger : AppColors.success,
                       backgroundColor: lowStock
-                          ? AppColors.dangerSoft
-                          : AppColors.successSoft,
+                          ? context.palette.dangerSoft
+                          : context.palette.successSoft,
                     ),
                     const SizedBox(width: 10),
                     Expanded(

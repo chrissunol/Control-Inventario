@@ -225,7 +225,7 @@ class _EntrySummary extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AppSurface(
-      color: AppColors.amberSoft,
+      color: context.palette.amberSoft,
       border: Border.all(color: AppColors.amber.withAlpha(70)),
       padding: const EdgeInsets.all(15),
       child: Row(
@@ -287,7 +287,7 @@ class _EntryProductCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return AppSurface(
       border: Border.all(
-        color: selected ? AppColors.amber : AppColors.border,
+        color: selected ? AppColors.amber : context.palette.border,
         width: selected ? 1.4 : 1,
       ),
       padding: const EdgeInsets.all(15),
@@ -297,12 +297,16 @@ class _EntryProductCard extends StatelessWidget {
             width: 44,
             height: 44,
             decoration: BoxDecoration(
-              color: selected ? AppColors.amberSoft : AppColors.background,
+              color: selected
+                  ? context.palette.amberSoft
+                  : context.palette.background,
               borderRadius: BorderRadius.circular(13),
             ),
             child: Icon(
               selected ? Icons.add_box_rounded : Icons.inventory_2_outlined,
-              color: selected ? AppColors.graphite : AppColors.textSecondary,
+              color: selected
+                  ? context.palette.accentInk
+                  : context.palette.textSecondary,
               size: 21,
             ),
           ),
