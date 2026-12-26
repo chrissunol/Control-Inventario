@@ -1,29 +1,38 @@
 # FlowStock
 
-FlowStock es una aplicación Flutter para controlar el inventario diario de una
-cafetería. Permite gestionar productos, registrar entradas, realizar cierres de
-existencias y consultar ventas y ganancias.
+**FlowStock** es una aplicación móvil desarrollada con Flutter para gestionar el inventario y las operaciones diarias de una cafetería o pequeño negocio.
 
-## Funciones principales
+## Funcionalidades
 
-- Catálogo con costo, precio de venta, existencias y nivel mínimo.
-- Entradas de mercancía con historial.
+- Catálogo de productos con costo, precio de venta y existencias.
+- Niveles mínimos y alertas de inventario bajo.
+- Registro e historial de entradas de mercancía.
 - Cierre diario mediante conteo físico.
-- Reportes de ventas, unidades y ganancia.
-- Alertas de inventario bajo.
-- Exportación y restauración de copias de seguridad en formato JSON.
-- Datos locales en SQLite; no requiere conexión a internet.
+- Reportes de ventas, unidades y ganancias.
+- Exportación y restauración de copias de seguridad JSON.
+- Almacenamiento local con SQLite; no requiere internet.
 
-## Desarrollo
+## Tecnologías
 
-Requisitos:
+Flutter · Dart · SQLite · GitHub Actions
+
+## Requisitos
 
 - Flutter estable.
-- Android Studio y un SDK de Android para compilar Android.
+- Android Studio y Android SDK para compilar Android.
 - Xcode en macOS para compilar iOS.
 
-```sh
+## Instalación
+
+```bash
+git clone https://github.com/sunoldev/Control-Inventario.git
+cd Control-Inventario
 flutter pub get
+```
+
+## Validar y ejecutar
+
+```bash
 flutter analyze
 flutter test
 flutter run
@@ -31,12 +40,10 @@ flutter run
 
 ## Datos y migraciones
 
-La base de datos se almacena localmente como `cafeteria.db`. El esquema utiliza
-migraciones versionadas para conservar los datos existentes al actualizar la
-aplicación. Los productos eliminados se archivan para no romper su historial.
+La base local se almacena como `cafeteria.db`. El esquema utiliza migraciones versionadas para conservar los datos al actualizar. Los productos eliminados se archivan para preservar su historial.
 
-## Versiones de producción
+## Distribución
 
-Android requiere un identificador propio y una clave de firma de producción.
-El flujo de GitHub Actions valida el código y genera un IPA de iOS sin firmar;
-la firma final debe realizarse con una cuenta y certificados de Apple válidos.
+Antes de distribuir Android, configura el identificador de aplicación y la firma de producción. El flujo actual de iOS genera un IPA sin firmar; la firma final requiere una cuenta y certificados Apple válidos.
+
+Proyecto desarrollado bajo **SunolDev**.
