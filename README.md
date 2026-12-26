@@ -1,5 +1,8 @@
 # FlowStock
 
+[![Android debug APK](https://github.com/sunoldev/Control-Inventario/actions/workflows/android-apk.yml/badge.svg)](https://github.com/sunoldev/Control-Inventario/actions/workflows/android-apk.yml)
+[![iOS quality and build](https://github.com/sunoldev/Control-Inventario/actions/workflows/ios-build.yml/badge.svg)](https://github.com/sunoldev/Control-Inventario/actions/workflows/ios-build.yml)
+
 **FlowStock** es una aplicación móvil desarrollada con Flutter para gestionar el inventario y las operaciones diarias de una cafetería o pequeño negocio.
 
 ## Funcionalidades
